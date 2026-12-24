@@ -1,0 +1,28 @@
+name: Update Spectre
+on:
+  schedule:
+    - cron: '23 20 * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: update-rules
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download data and validate routing
+        run: |
+          git clone --quiet --depth 1 https://github.com/v2fly/domain-list-community.git "$RUNNER_TEMP/domains"
+          git -C "$RUNNER_TEMP/domains" rev-parse HEAD
+          python3 build.py "$RUNNER_TEMP/domains"
+      - name: Publish only changed rules
+        run: |
+          if ! git diff --quiet -- spectre.conf; then
+            git config user.name 'github-actions[bot]'
+            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+            git add spectre.conf
+            git commit -m 'Refresh domain allowlist'
+            git push origin HEAD:main
+          fi
